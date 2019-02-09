@@ -158,6 +158,7 @@ struct DisplayConfigFixedInfo {
   uint32_t max_luminance = 0;  //!< From Panel's peak luminance
   uint32_t average_luminance = 0;  //!< From Panel's average luminance
   uint32_t min_luminance = 0;  //!< From Panel's blackness level
+  bool partial_update = false;  //!< If display supports Partial Update.
 };
 
 /*! @brief This structure defines configuration for variable properties of a display device.
@@ -683,6 +684,15 @@ class DisplayInterface {
   virtual DisplayError GetClientTargetSupport(uint32_t width, uint32_t height,
                                               LayerBufferFormat format,
                                               const ColorMetaData &color_metadata) = 0;
+
+  /*! @brief Method to control idle power collapse feature for primary display.
+
+    @param[in] enable idle power collapse feature control flag
+    @param[in] synchronous commit flag
+
+    @return \link DisplayError \endlink
+  */
+  virtual DisplayError ControlIdlePowerCollapse(bool enable, bool synchronous) = 0;
 
   /*
    * Returns a string consisting of a dump of SDM's display and layer related state
