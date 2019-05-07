@@ -73,6 +73,10 @@ void HWCDisplayPrimary::PMICInterface::Deinit() {
 
 DisplayError HWCDisplayPrimary::PMICInterface::Notify(bool secure_display_start) {
   std::string str_sd_start = secure_display_start ? std::to_string(1) : std::to_string(0);
+  if (fd_lcd_bias_ < 0 || fd_wled_ < 0) {
+    DLOGI("Ignore notify because fd_lcd_bias_ or fd_wled_ open failed");
+    return kErrorNotSupported;
+  }
   ssize_t err = ::pwrite(fd_lcd_bias_, str_sd_start.c_str(), str_sd_start.length(), 0);
   if (err <= 0) {
     DLOGE("Write failed for lcd_bias, Error = %s", strerror(errno));
@@ -256,6 +260,7 @@ HWC2::Error HWCDisplayPrimary::Validate(uint32_t *out_num_types, uint32_t *out_n
     // here in a subsequent draw round. Readback is not allowed for any secure use case.
     readback_configured_ = !layer_stack_.flags.secure_present;
     if (readback_configured_) {
+      DisablePartialUpdateOneFrame();
       layer_stack_.output_buffer = &output_buffer_;
       layer_stack_.flags.post_processed_output = post_processed_output_;
     }
@@ -336,6 +341,18 @@ HWC2::Error HWCDisplayPrimary::GetRenderIntents(ColorMode mode, uint32_t *out_nu
 
 HWC2::Error HWCDisplayPrimary::SetColorMode(ColorMode mode) {
   return SetColorModeWithRenderIntent(mode, RenderIntent::COLORIMETRIC);
+}
+
+HWC2::Error HWCDisplayPrimary::SetWhiteCompensation(bool enabled) {
+  auto status = color_mode_->SetWhiteCompensation(enabled);
+  if (status != HWC2::Error::None) {
+    DLOGE("failed for SetWhiteCompensation to %d", enabled);
+    return status;
+  }
+
+  callbacks_->Refresh(HWC_DISPLAY_PRIMARY);
+
+  return status;
 }
 
 HWC2::Error HWCDisplayPrimary::SetColorModeWithRenderIntent(ColorMode mode, RenderIntent intent) {
@@ -422,7 +439,6 @@ HWC2::Error HWCDisplayPrimary::SetReadbackBuffer(const native_handle_t *buffer,
   readback_configured_ = false;
   validated_ = false;
 
-  DisablePartialUpdateOneFrame();
   return HWC2::Error::None;
 }
 
